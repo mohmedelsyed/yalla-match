@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="600" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14532d" />
+      <stop offset="100%" stop-color="#16a34a" />
+    </linearGradient>
+  </defs>
+  <rect width="600" height="320" fill="url(#bg)" />
+  <rect x="0" y="0" width="60" height="320" fill="#ffffff" opacity="0.05" />
+  <rect x="120" y="0" width="60" height="320" fill="#ffffff" opacity="0.05" />
+  <rect x="240" y="0" width="60" height="320" fill="#ffffff" opacity="0.05" />
+  <rect x="360" y="0" width="60" height="320" fill="#ffffff" opacity="0.05" />
+  <rect x="480" y="0" width="60" height="320" fill="#ffffff" opacity="0.05" />
+  <rect x="28" y="24" width="544" height="272" rx="10" stroke="rgba(255,255,255,0.55)" stroke-width="3" />
+  <line x1="300" y1="24" x2="300" y2="296" stroke="rgba(255,255,255,0.55)" stroke-width="3" />
+  <circle cx="300" cy="160" r="46" stroke="rgba(255,255,255,0.55)" stroke-width="3" />
+  <circle cx="300" cy="160" r="4" fill="rgba(255,255,255,0.85)" />
+  <rect x="28" y="92" width="64" height="136" stroke="rgba(255,255,255,0.55)" stroke-width="3" />
+  <rect x="508" y="92" width="64" height="136" stroke="rgba(255,255,255,0.55)" stroke-width="3" />
+</svg>

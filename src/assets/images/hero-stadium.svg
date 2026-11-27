@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#14532d" />
+    </linearGradient>
+    <linearGradient id="turf" x1="100" y1="100" x2="700" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#16a34a" />
+      <stop offset="50%" stop-color="#15803d" />
+      <stop offset="100%" stop-color="#166534" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" rx="24" fill="url(#sky)" />
+  <circle cx="140" cy="80" r="90" fill="#22c55e" opacity="0.12" />
+  <circle cx="670" cy="70" r="110" fill="#22c55e" opacity="0.14" />
+  <rect x="70" y="65" width="660" height="320" rx="16" fill="url(#turf)" stroke="rgba(255,255,255,0.65)" stroke-width="4" />
+  <rect x="130" y="65" width="60" height="320" fill="#ffffff" opacity="0.04" />
+  <rect x="250" y="65" width="60" height="320" fill="#ffffff" opacity="0.04" />
+  <rect x="370" y="65" width="60" height="320" fill="#ffffff" opacity="0.04" />
+  <rect x="490" y="65" width="60" height="320" fill="#ffffff" opacity="0.04" />
+  <rect x="610" y="65" width="60" height="320" fill="#ffffff" opacity="0.04" />
+  <line x1="400" y1="65" x2="400" y2="385" stroke="rgba(255,255,255,0.75)" stroke-width="3" />
+  <circle cx="400" cy="225" r="54" stroke="rgba(255,255,255,0.75)" stroke-width="3" />
+  <circle cx="400" cy="225" r="5" fill="#ffffff" />
+  <rect x="70" y="135" width="75" height="180" stroke="rgba(255,255,255,0.75)" stroke-width="3" />
+  <rect x="70" y="175" width="30" height="100" stroke="rgba(255,255,255,0.75)" stroke-width="3" />
+  <rect x="655" y="135" width="75" height="180" stroke="rgba(255,255,255,0.75)" stroke-width="3" />
+  <rect x="700" y="175" width="30" height="100" stroke="rgba(255,255,255,0.75)" stroke-width="3" />
+</svg>
