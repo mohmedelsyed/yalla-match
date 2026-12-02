@@ -72,7 +72,7 @@ const description = ref(
       rgba(16, 24, 16, 0.65) 50%,
       rgba(16, 24, 16, 0.1) 100%
     ),
-    url(D:\$RECYCLE.BIN\S-1-5-21-777417511-4222949040-2479375091-1001\$RR5MLQ9\yalla-match\src\assets\images\images\ronaldo.png)
+    url('../assets/images/images/ronaldo.png')
     right bottom / auto 100% no-repeat;
 
   background-color: #101810;
@@ -260,7 +260,7 @@ const description = ref(
         rgba(16, 24, 16, 0.95),
         rgba(16, 24, 16, 0.45)
       ),
-      url(D:\$RECYCLE.BIN\S-1-5-21-777417511-4222949040-2479375091-1001\$RR5MLQ9\yalla-match\src\assets\images\images\ronaldo.png);
+      url('../assets/images/images/ronaldo.png');
   }
 
   .hero-content {

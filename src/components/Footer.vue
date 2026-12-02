@@ -53,7 +53,7 @@ const currentYear = new Date().getFullYear()
         <div class="col-lg-3 col-md-6">
           <h4>Explore</h4>
           <ul>
-            <li><RouterLink to="/matches/create">Create a Match</RouterLink></li>
+            <li><RouterLink to="/create-match">Create a Match</RouterLink></li>
             <li><RouterLink to="/my-bookings">My Bookings</RouterLink></li>
             <li><RouterLink to="/register">Join Yalla Match</RouterLink></li>
             <li><RouterLink to="/login">Sign In</RouterLink></li>

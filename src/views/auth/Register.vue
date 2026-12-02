@@ -17,11 +17,16 @@ const showPassword = ref(false)
 const errorMessage = ref('')
 const loading = ref(false)
 
-function handleRegister() {
+async function handleRegister() {
   errorMessage.value = ''
 
-  if (!name.value.trim() || !email.value.trim() ||
-      !phone.value.trim() || !password.value || !confirmPassword.value) {
+  if (
+    !name.value.trim() ||
+    !email.value.trim() ||
+    !phone.value.trim() ||
+    !password.value ||
+    !confirmPassword.value
+  ) {
     errorMessage.value = 'Please fill in all fields.'
     return
   }
@@ -39,18 +44,16 @@ function handleRegister() {
   try {
     loading.value = true
 
-    registerUser({
-  name: name.value,
-  email: email.value,
-  phone: phone.value,
-  password: password.value
-})
+    await registerUser({
+      name: name.value,
+      email: email.value,
+      phone: phone.value,
+      password: password.value
+    })
 
-// Update Navbar immediately
-window.dispatchEvent(new Event('auth-changed'))
+    window.dispatchEvent(new Event('auth-changed'))
 
-router.push('/profile')
-    router.push('/profile')
+    await router.push('/profile')
   } catch (error) {
     errorMessage.value = error.message
   } finally {
@@ -58,6 +61,7 @@ router.push('/profile')
   }
 }
 </script>
+
 
 <template>
   <Navbar />

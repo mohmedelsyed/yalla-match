@@ -1,12 +1,13 @@
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import Navbar from '../../components/Navbar.vue'
 import Footer from '../../components/Footer.vue'
 
 const route = useRoute()
 const matchId = Number(route.params.id)
+const API_URL = 'http://127.0.0.1:5000'
 
 // Read saved matches
 function getSavedMatches() {
@@ -21,28 +22,14 @@ function getSavedMatches() {
 
 const savedMatches = getSavedMatches()
 
-const existingMatch = savedMatches.find(
+const existingMatch = ref(savedMatches.find(
   match => Number(match.id) === matchId
-)
-
-// Demo players
-const demoPlayers = [
-  { id: 1, name: 'You', position: 'Forward', skill: 85, avatar: 'Y', isFriend: true },
-  { id: 2, name: 'Ahmed', position: 'Midfielder', skill: 78, avatar: 'A', isFriend: true },
-  { id: 3, name: 'Omar', position: 'Defender', skill: 72, avatar: 'O', isFriend: false },
-  { id: 4, name: 'Mohamed', position: 'Goalkeeper', skill: 80, avatar: 'M', isFriend: false },
-  { id: 5, name: 'Ali', position: 'Forward', skill: 90, avatar: 'A', isFriend: false },
-  { id: 6, name: 'Youssef', position: 'Midfielder', skill: 68, avatar: 'Y', isFriend: false },
-  { id: 7, name: 'Khaled', position: 'Defender', skill: 75, avatar: 'K', isFriend: false },
-  { id: 8, name: 'Mostafa', position: 'Forward', skill: 82, avatar: 'M', isFriend: false },
-  { id: 9, name: 'Hassan', position: 'Midfielder', skill: 70, avatar: 'H', isFriend: false },
-  { id: 10, name: 'Ebrahim', position: 'Defender', skill: 65, avatar: 'E', isFriend: false }
-]
+))
 
 // Prepare players
 function preparePlayers() {
-  const matchPlayers = Array.isArray(existingMatch?.players)
-    ? existingMatch.players
+  const matchPlayers = Array.isArray(existingMatch.value?.players)
+    ? existingMatch.value.players
     : []
 
   const formattedPlayers = matchPlayers.map((player, index) => ({
@@ -53,21 +40,6 @@ function preparePlayers() {
     avatar: player.avatar || (player.name || 'P').charAt(0).toUpperCase(),
     isFriend: Boolean(player.isFriend)
   }))
-
-  if (formattedPlayers.length < 10) {
-    const demoToAdd = demoPlayers.filter(
-      demo => !formattedPlayers.some(
-        saved => saved.name === demo.name
-      )
-    )
-
-    formattedPlayers.push(
-      ...demoToAdd.slice(0, 10 - formattedPlayers.length).map(player => ({
-        ...player,
-        id: `demo-${player.id}`
-      }))
-    )
-  }
 
   return formattedPlayers
 }
@@ -83,11 +55,11 @@ const selectedFriends = ref(
 
 // Restore saved teams
 const teamA = ref(
-  Array.isArray(existingMatch?.teamA) ? existingMatch.teamA : []
+  Array.isArray(existingMatch.value?.teamA) ? existingMatch.value.teamA : []
 )
 
 const teamB = ref(
-  Array.isArray(existingMatch?.teamB) ? existingMatch.teamB : []
+  Array.isArray(existingMatch.value?.teamB) ? existingMatch.value.teamB : []
 )
 
 // Page states
@@ -96,7 +68,7 @@ const teamsGenerated = ref(
 )
 
 const confirmed = ref(
-  Boolean(existingMatch?.teamA?.length && existingMatch?.teamB?.length)
+  Boolean(existingMatch.value?.teamA?.length && existingMatch.value?.teamB?.length)
 )
 
 const activeMode = ref(
@@ -107,12 +79,46 @@ const message = ref('')
 
 // Match information
 const matchTitle = computed(() => {
-  return existingMatch?.title || 'Football Match'
+  return existingMatch.value?.title || 'Football Match'
 })
 
 const matchFormat = computed(() => {
-  return existingMatch?.format || '5 vs 5'
+  return existingMatch.value?.format || '5 vs 5'
 })
+
+async function loadBackendMatch() {
+  try {
+    const response = await fetch(`${API_URL}/matches`)
+    const data = await response.json()
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || 'Could not load match.')
+    }
+
+    const backendMatch = data.matches.find(
+      match => Number(match.id) === matchId
+    )
+
+    if (!backendMatch) return
+
+    existingMatch.value = {
+      ...existingMatch.value,
+      ...backendMatch,
+      teamA: existingMatch.value?.teamA || [],
+      teamB: existingMatch.value?.teamB || []
+    }
+
+    players.value = preparePlayers()
+    selectedFriends.value = players.value
+      .filter(player => player.isFriend)
+      .map(player => player.id)
+
+  } catch (error) {
+    message.value = error.message || 'Could not load match players.'
+  }
+}
+
+onMounted(loadBackendMatch)
 
 const playerCount = computed(() => players.value.length)
 

@@ -127,6 +127,7 @@ import Matches from '../views/matches/Matches.vue'
 import MatchDetails from '../views/matches/MatchDetails.vue'
 import CreateMatch from '../views/matches/CreateMatch.vue'
 import TeamFormation from '../views/matches/TeamFormation.vue'
+import RatePlayers from '../views/matches/RatePlayers.vue'
 
 //manager
 import AddPitch from '../views/manager/AddPitch.vue'
@@ -219,6 +220,7 @@ const routes = [
   },
   {
     path: '/create-match',
+    alias: '/matches/create',
     name: 'CreateMatch',
     component: CreateMatch,
     meta: { layout: 'main', title: 'Create Match' }
@@ -229,6 +231,13 @@ const routes = [
     component: TeamFormation,
     meta: { layout: 'main', title: 'Team Formation' }
   },
+
+  {
+  path: '/matches/:id/rate',
+  name: 'RatePlayers',
+  component: RatePlayers,
+  meta: { layout: 'main', title: 'Rate Players' }
+},
 
   {
     path: '/:pathMatch(.*)*',

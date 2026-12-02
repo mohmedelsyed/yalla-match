@@ -1,211 +1,107 @@
+
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import Navbar from '../../components/Navbar.vue'
 import Footer from '../../components/Footer.vue'
 import { getCurrentUser } from '../../data/auth'
 
+const API_URL = 'http://127.0.0.1:5000'
+
 const route = useRoute()
 const currentUser = getCurrentUser()
 
-// Demo matches
-const existingMatches = [
-  {
-    id: 1,
-    title: 'Friday Night Match',
-    location: 'New Cairo, Egypt',
-    date: 'Friday, November 28',
-    time: '08:00 PM',
-    level: 'Intermediate',
-    format: '5 vs 5',
-    price: 50,
-    maxPlayers: 10,
-    playersJoined: 8,
-    pitchName: 'Green Arena',
-    description: 'Join us for an exciting football night. Meet new players, enjoy competitive football and have fun!',
-    organizer: 'Ahmed Mohamed',
-    players: [
-      { id: 1, name: 'Ahmed', avatar: 'A', skill: 85 },
-      { id: 2, name: 'Omar', avatar: 'O', skill: 80 },
-      { id: 3, name: 'Ali', avatar: 'A', skill: 90 },
-      { id: 4, name: 'Youssef', avatar: 'Y', skill: 75 },
-      { id: 5, name: 'Khaled', avatar: 'K', skill: 70 },
-      { id: 6, name: 'Mostafa', avatar: 'M', skill: 82 },
-      { id: 7, name: 'Hassan', avatar: 'H', skill: 78 },
-      { id: 8, name: 'You', avatar: 'Y', skill: 88 }
-    ]
-  },
-  {
-    id: 2,
-    title: 'Weekend Football',
-    location: 'Nasr City, Egypt',
-    date: 'Saturday, November 29',
-    time: '06:00 PM',
-    level: 'Beginner',
-    format: '5 vs 5',
-    price: 40,
-    maxPlayers: 10,
-    playersJoined: 6,
-    pitchName: 'Elite Football',
-    description: 'A friendly match for everyone. Beginners are welcome!',
-    organizer: 'Mohamed Ali',
-    players: [
-      { id: 1, name: 'Mohamed', avatar: 'M', skill: 65 },
-      { id: 2, name: 'Omar', avatar: 'O', skill: 60 },
-      { id: 3, name: 'Ali', avatar: 'A', skill: 70 },
-      { id: 4, name: 'Youssef', avatar: 'Y', skill: 55 },
-      { id: 5, name: 'Khaled', avatar: 'K', skill: 68 },
-      { id: 6, name: 'You', avatar: 'Y', skill: 72 }
-    ]
-  },
-  {
-    id: 3,
-    title: 'Champions Match',
-    location: 'Damietta, Egypt',
-    date: 'Sunday, November 30',
-    time: '09:00 PM',
-    level: 'Advanced',
-    format: '5 vs 5',
-    price: 60,
-    maxPlayers: 10,
-    playersJoined: 9,
-    pitchName: 'Champions Field',
-    description: 'A competitive match for experienced football players.',
-    organizer: 'Omar Hassan',
-    players: [
-      { id: 1, name: 'Omar', avatar: 'O', skill: 95 },
-      { id: 2, name: 'Ahmed', avatar: 'A', skill: 90 },
-      { id: 3, name: 'Ali', avatar: 'A', skill: 88 },
-      { id: 4, name: 'Hassan', avatar: 'H', skill: 85 },
-      { id: 5, name: 'Khaled', avatar: 'K', skill: 92 },
-      { id: 6, name: 'Mostafa', avatar: 'M', skill: 87 },
-      { id: 7, name: 'Youssef', avatar: 'Y', skill: 89 },
-      { id: 8, name: 'Ebrahim', avatar: 'E', skill: 83 },
-      { id: 9, name: 'You', avatar: 'Y', skill: 91 }
-    ]
-  }
-]
+const match = ref(null)
+const loading = ref(true)
+const submitting = ref(false)
+const error = ref('')
 
-// Read saved matches
-function getSavedMatches() {
-  try {
-    const data = JSON.parse(
-      localStorage.getItem('yalla_match_matches') || '[]'
-    )
-
-    return Array.isArray(data) ? data : []
-  } catch {
-    return []
-  }
-}
-
-const savedMatches = getSavedMatches()
-
-const formattedSavedMatches = savedMatches.map(item => ({
-  ...item,
-  players: Array.isArray(item.players) ? item.players : [],
-  playersJoined: Array.isArray(item.players)
-    ? item.players.length
-    : (item.playersJoined || 0)
-}))
-
-const matches = ref([
-  ...formattedSavedMatches,
-  ...existingMatches.filter(
-    demo => !formattedSavedMatches.some(
-      saved => String(saved.id) === String(demo.id)
-    )
-  )
-])
-
-// Current match
-const match = computed(() =>
-  matches.value.find(
-    item => String(item.id) === String(route.params.id)
-  )
-)
-
-// Check current player
-function isCurrentPlayer(player) {
-  if (!currentUser || !player) return false
-
-  return (
-    (currentUser.id &&
-      String(player.id) === String(currentUser.id)) ||
-    player.name === currentUser.name
-  )
-}
-
-// Check if current user is organizer
 const isOrganizer = computed(() => {
   return Boolean(
     match.value &&
     currentUser &&
-    match.value.organizer === currentUser.name
+    String(match.value.organizerId) === String(currentUser.id)
   )
 })
 
-// Check if current user joined
+const isCompleted = computed(() => {
+  return match.value?.status?.toLowerCase() === 'completed'
+})
+
 const joined = computed(() => {
   if (!match.value || !currentUser) return false
 
-  return match.value.players.some(isCurrentPlayer)
+  return match.value.players.some(player =>
+    String(player.id) === String(currentUser.id)
+  )
 })
 
-// Remaining slots
 const remainingSlots = computed(() => {
   if (!match.value) return 0
 
   return Math.max(
     0,
-    match.value.maxPlayers - match.value.players.length
+    Number(match.value.maxPlayers) - Number(match.value.playersJoined)
   )
 })
 
-// Progress
 const progress = computed(() => {
   if (!match.value || !match.value.maxPlayers) return 0
 
   return Math.min(
     100,
-    (match.value.players.length / match.value.maxPlayers) * 100
+    (match.value.playersJoined / match.value.maxPlayers) * 100
   )
 })
 
-// Save changes
-function saveMatchChanges() {
-  if (!match.value) return
+async function loadMatch() {
+  loading.value = true
+  error.value = ''
 
-  const saved = getSavedMatches()
+  try {
+    const response = await fetch(`${API_URL}/matches`)
+    const data = await response.json()
 
-  const updatedMatch = {
-    ...match.value,
-    playersJoined: match.value.players.length,
-    players: match.value.players
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || 'Could not load matches.')
+    }
+
+    const foundMatch = data.matches.find(
+      item => String(item.id) === String(route.params.id)
+    )
+
+    if (!foundMatch) {
+      match.value = null
+      return
+    }
+
+    match.value = {
+      ...foundMatch,
+      players: Array.isArray(foundMatch.players)
+        ? foundMatch.players
+        : [],
+      playersJoined: Number(foundMatch.playersJoined) || 0
+    }
+
+  } catch (err) {
+    error.value = err.message || 'Cannot connect to the server.'
+  } finally {
+    loading.value = false
   }
-
-  const index = saved.findIndex(
-    item => String(item.id) === String(match.value.id)
-  )
-
-  if (index !== -1) {
-    saved[index] = updatedMatch
-  } else {
-    saved.push(updatedMatch)
-  }
-
-  localStorage.setItem(
-    'yalla_match_matches',
-    JSON.stringify(saved)
-  )
 }
 
-// Join match
-function joinMatch() {
-  if (!match.value || joined.value) return
-
+async function joinMatch() {
   if (!currentUser) {
     alert('Please login before joining a match.')
+    return
+  }
+
+  if (!match.value || submitting.value) return
+
+  if (joined.value) return
+
+  if (isCompleted.value) {
+    alert('This match has been completed.')
     return
   }
 
@@ -214,45 +110,141 @@ function joinMatch() {
     return
   }
 
-  const alreadyJoined = match.value.players.some(isCurrentPlayer)
+  submitting.value = true
 
-  if (alreadyJoined) return
+  try {
+    const response = await fetch(
+      `${API_URL}/matches/${match.value.id}/join`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          player_id: currentUser.id
+        })
+      }
+    )
 
-  const playerName = currentUser.name || 'Player'
+    const data = await response.json()
 
-  const newPlayer = {
-    id: currentUser.id || Date.now(),
-    name: playerName,
-    avatar: playerName.charAt(0).toUpperCase(),
-    skill: Number(currentUser.skill) || 50,
-    position: currentUser.position || 'Player',
-    isFriend: false
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || 'Could not join match.')
+    }
+
+    match.value = data.match
+
+    alert('You joined the match successfully!')
+
+  } catch (err) {
+    alert(err.message || 'Could not join match.')
+    await loadMatch()
+  } finally {
+    submitting.value = false
   }
-
-  match.value.players.push(newPlayer)
-  match.value.playersJoined = match.value.players.length
-
-  saveMatchChanges()
 }
 
-// Leave match
+async function leaveMatch() {
+  if (!match.value || !currentUser || submitting.value) return
 
-function leaveMatch() {
-  if (!match.value || !joined.value || !currentUser) return
-
-  const playerIndex = match.value.players.findIndex(isCurrentPlayer)
-
-  if (playerIndex === -1) {
-    alert('You are not registered in this match.')
+  if (isOrganizer.value) {
+    alert('The organizer cannot leave their own match.')
     return
   }
 
-  match.value.players.splice(playerIndex, 1)
-  match.value.playersJoined = match.value.players.length
+  const confirmed = confirm(
+    'Are you sure you want to leave this match?'
+  )
 
-  saveMatchChanges()
+  if (!confirmed) return
+
+  submitting.value = true
+
+  try {
+    const response = await fetch(
+      `${API_URL}/matches/${match.value.id}/join`,
+      {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          player_id: currentUser.id
+        })
+      }
+    )
+
+    const data = await response.json()
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || 'Could not leave match.')
+    }
+
+    match.value = data.match
+
+    alert('You left the match successfully!')
+
+  } catch (err) {
+    alert(err.message || 'Could not leave match.')
+    await loadMatch()
+  } finally {
+    submitting.value = false
+  }
 }
 
+
+async function endMatch() {
+  if (!match.value || !currentUser || submitting.value) return
+
+  if (!isOrganizer.value) {
+    alert('Only the organizer can end this match.')
+    return
+  }
+
+  if (isCompleted.value) return
+
+  const confirmed = confirm(
+    'Are you sure you want to end this match?'
+  )
+
+  if (!confirmed) return
+
+  submitting.value = true
+
+  try {
+    const response = await fetch(
+      `${API_URL}/matches/${match.value.id}/end`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          organizer_id: currentUser.id
+        })
+      }
+    )
+
+    const data = await response.json()
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || 'Could not end match.')
+    }
+
+    match.value = data.match
+
+    alert('Match completed successfully!')
+
+  } catch (err) {
+    alert(err.message || 'Could not end match.')
+    await loadMatch()
+  } finally {
+    submitting.value = false
+  }
+}
+
+
+onMounted(loadMatch)
 </script>
 
 <template>
@@ -266,9 +258,22 @@ function leaveMatch() {
         Back to Matches
       </RouterLink>
 
-      <div v-if="match" class="details-layout">
+      <div v-if="loading" class="loading-state">
+        <div class="spinner-border text-success"></div>
+        <p>Loading match details...</p>
+      </div>
 
-        <!-- Main Details -->
+      <div v-else-if="error" class="not-found">
+        <i class="bi bi-exclamation-circle"></i>
+        <h2>Connection Error</h2>
+        <p>{{ error }}</p>
+        <button class="join-btn" @click="loadMatch">
+          Try Again
+        </button>
+      </div>
+
+      <div v-else-if="match" class="details-layout">
+
         <section class="details-main">
 
           <div class="details-banner">
@@ -276,7 +281,6 @@ function leaveMatch() {
 
             <div class="banner-content">
               <span class="level-badge">{{ match.level }}</span>
-
               <h1>{{ match.title }}</h1>
 
               <p>
@@ -330,7 +334,6 @@ function leaveMatch() {
             </div>
           </div>
 
-          <!-- Players -->
           <div class="details-card players-card">
 
             <div class="card-heading">
@@ -344,19 +347,26 @@ function leaveMatch() {
               </span>
             </div>
 
-            <div class="players-grid">
+            <div v-if="match.players.length" class="players-grid">
 
-              <div v-for="player in match.players" :key="player.id" class="player-item">
+              <div
+                v-for="player in match.players"
+                :key="player.id"
+                class="player-item"
+              >
                 <div class="player-avatar">
                   {{ player.avatar }}
                 </div>
 
                 <strong>{{ player.name }}</strong>
-
                 <span>Skill {{ player.skill }}</span>
               </div>
 
             </div>
+
+            <p v-else class="empty-players">
+              No players have joined yet.
+            </p>
 
             <div v-if="joined" class="your-join-message">
               <i class="bi bi-check-circle-fill"></i>
@@ -367,7 +377,6 @@ function leaveMatch() {
 
         </section>
 
-        <!-- Sidebar -->
         <aside class="details-sidebar">
 
           <div class="booking-card">
@@ -389,7 +398,10 @@ function leaveMatch() {
               </div>
 
               <div class="progress-track">
-                <div class="progress-fill" :style="{ width: `${progress}%` }"></div>
+                <div
+                  class="progress-fill"
+                  :style="{ width: `${progress}%` }"
+                ></div>
               </div>
 
               <small>
@@ -399,22 +411,64 @@ function leaveMatch() {
 
             </div>
 
-            <button v-if="!joined" class="join-btn" :disabled="remainingSlots <= 0" @click="joinMatch">
-              {{ remainingSlots > 0 ? 'Join Match' : 'Match Full' }}
+            <button
+              v-if="!joined && !isCompleted"
+              class="join-btn"
+              :disabled="remainingSlots <= 0 || submitting"
+              @click="joinMatch"
+            >
+              {{
+                submitting
+                  ? 'Please wait...'
+                  : remainingSlots > 0
+                    ? 'Join Match'
+                    : 'Match Full'
+              }}
               <i class="bi bi-arrow-right"></i>
             </button>
 
-            <button v-else-if="joined" class="leave-btn" @click="leaveMatch">
-              Leave Match
+            <button
+              v-else-if="joined && !isCompleted && !isOrganizer"
+              class="leave-btn"
+              :disabled="submitting"
+              @click="leaveMatch"
+            >
+              {{ submitting ? 'Please wait...' : 'Leave Match' }}
             </button>
 
-            <div v-if="isOrganizer"
-             class="organizer-message">
+            <div v-if="isOrganizer" class="organizer-message">
               <i class="bi bi-star-fill"></i>
               You are the match organizer
             </div>
 
-            <RouterLink v-if="joined" :to="`/matches/${match.id}/formation`" class="formation-btn">
+            <button
+              v-if="isOrganizer && !isCompleted"
+              class="end-match-btn"
+              @click="endMatch"
+            >
+              <i class="bi bi-flag-fill"></i>
+              End Match
+            </button>
+
+            <div v-if="isCompleted" class="completed-message">
+              <i class="bi bi-check-circle-fill"></i>
+              Match Completed
+            </div>
+
+            <RouterLink
+              v-if="isCompleted && joined"
+              :to="`/matches/${match.id}/rate`"
+              class="formation-btn"
+            >
+              <i class="bi bi-star-fill"></i>
+              Rate Players
+            </RouterLink>
+
+            <RouterLink
+              v-if="joined && !isCompleted"
+              :to="`/matches/${match.id}/formation`"
+              class="formation-btn"
+            >
               <i class="bi bi-people-fill"></i>
               Create Teams
             </RouterLink>
@@ -438,13 +492,20 @@ function leaveMatch() {
               Balance player skills and create competitive teams with Smart Team Assignment.
             </p>
 
-            <RouterLink v-if="joined" :to="`/matches/${match.id}/formation`">
+            <RouterLink
+              v-if="joined && !isCompleted"
+              :to="`/matches/${match.id}/formation`"
+            >
               Manage Teams
               <i class="bi bi-arrow-right"></i>
             </RouterLink>
 
             <span v-else class="promo-hint">
-              Join the match to create teams.
+              {{
+                isCompleted
+                  ? 'This match has been completed.'
+                  : 'Join the match to create teams.'
+              }}
             </span>
 
           </div>
@@ -455,9 +516,7 @@ function leaveMatch() {
 
       <div v-else class="not-found">
         <i class="bi bi-exclamation-circle"></i>
-
         <h2>Match Not Found</h2>
-
         <p>This match doesn't exist.</p>
 
         <RouterLink to="/matches">
@@ -581,7 +640,7 @@ function leaveMatch() {
   gap: 13px;
 }
 
-.info-item>i {
+.info-item > i {
   color: #39D353;
   font-size: 22px;
 }
@@ -661,6 +720,11 @@ function leaveMatch() {
   font-size: 13px;
 }
 
+.empty-players {
+  color: #A7B3A8;
+  margin-top: 20px;
+}
+
 .details-sidebar {
   position: sticky;
   top: 25px;
@@ -697,7 +761,7 @@ function leaveMatch() {
   font-size: 12px;
 }
 
-.slots-info>div:first-child {
+.slots-info > div:first-child {
   display: flex;
   justify-content: space-between;
   margin-bottom: 12px;
@@ -748,9 +812,11 @@ function leaveMatch() {
   background: #39D353;
   border: none;
   color: #101810;
+  cursor: pointer;
 }
 
-.join-btn:disabled {
+.join-btn:disabled,
+.leave-btn:disabled {
   opacity: .5;
   cursor: not-allowed;
 }
@@ -759,6 +825,7 @@ function leaveMatch() {
   background: transparent;
   border: 1px solid #d9534f;
   color: #ff7777;
+  cursor: pointer;
 }
 
 .formation-btn {
@@ -803,6 +870,29 @@ function leaveMatch() {
   margin-right: 5px;
 }
 
+.end-match-btn {
+  width: 100%;
+  margin-top: 18px;
+  padding: 13px;
+  border: 1px solid #ff7777;
+  border-radius: 9px;
+  background: transparent;
+  color: #ff7777;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.completed-message {
+  margin-top: 18px;
+  padding: 12px;
+  border-radius: 9px;
+  background: #263329;
+  color: #39D353;
+  text-align: center;
+  font-weight: 700;
+  font-size: 13px;
+}
+
 .formation-promo {
   margin-top: 18px;
 }
@@ -837,12 +927,18 @@ function leaveMatch() {
   font-size: 12px;
 }
 
+.loading-state,
 .not-found {
   text-align: center;
   padding: 100px 20px;
 }
 
-.not-found>i {
+.loading-state p {
+  color: #A7B3A8;
+  margin-top: 15px;
+}
+
+.not-found > i {
   color: #39D353;
   font-size: 45px;
 }

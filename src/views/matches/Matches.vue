@@ -1,99 +1,93 @@
 
-
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import Navbar from '../../components/Navbar.vue'
 import Footer from '../../components/Footer.vue'
 import MatchCard from '../../components/MatchCard.vue'
 
+const API_URL = 'http://127.0.0.1:5000'
+
 const searchQuery = ref('')
 const selectedLocation = ref('All')
 const selectedLevel = ref('All')
 const sortBy = ref('default')
 
-// Existing matches
-const existingMatches = [
-  {
-    id: 1,
-    title: 'Friday Night Match',
-    location: 'New Cairo, Egypt',
-    date: 'Friday, Nov 28',
-    time: '08:00 PM',
-    playersJoined: 8,
-    maxPlayers: 10,
-    level: 'Intermediate'
-  },
-  {
-    id: 2,
-    title: 'Weekend Football',
-    location: 'Nasr City, Egypt',
-    date: 'Saturday, Nov 29',
-    time: '06:00 PM',
-    playersJoined: 6,
-    maxPlayers: 10,
-    level: 'Beginner'
-  },
-  {
-    id: 3,
-    title: 'Champions Match',
-    location: 'Damietta, Egypt',
-    date: 'Sunday, Nov 30',
-    time: '09:00 PM',
-    playersJoined: 9,
-    maxPlayers: 10,
-    level: 'Advanced'
-  },
-  {
-    id: 4,
-    title: 'Friendly Football',
-    location: 'Damietta, Egypt',
-    date: 'Monday, Dec 1',
-    time: '07:00 PM',
-    playersJoined: 5,
-    maxPlayers: 10,
-    level: 'Beginner'
-  },
-  {
-    id: 5,
-    title: 'Night Football',
-    location: 'New Cairo, Egypt',
-    date: 'Tuesday, Dec 2',
-    time: '10:00 PM',
-    playersJoined: 7,
-    maxPlayers: 10,
-    level: 'Intermediate'
-  },
-  {
-    id: 6,
-    title: 'Pro Players Match',
-    location: 'Nasr City, Egypt',
-    date: 'Wednesday, Dec 3',
-    time: '08:00 PM',
-    playersJoined: 4,
-    maxPlayers: 10,
-    level: 'Advanced'
+const matches = ref([])
+const isLoading = ref(true)
+const errorMessage = ref('')
+
+// Format date for display
+function formatDate(dateValue) {
+  if (!dateValue) return ''
+
+  const [year, month, day] = dateValue.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+
+  return date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric'
+  })
+}
+
+// Format time for display
+function formatTime(timeValue) {
+  if (!timeValue) return ''
+
+  const [hours, minutes] = timeValue.split(':')
+  const date = new Date()
+
+  date.setHours(Number(hours), Number(minutes), 0, 0)
+
+  return date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  })
+}
+
+// Load matches from backend
+async function loadMatches() {
+  isLoading.value = true
+  errorMessage.value = ''
+
+  try {
+    const response = await fetch(`${API_URL}/matches`)
+    const data = await response.json()
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || 'Failed to load matches.')
+    }
+
+    matches.value = (data.matches || []).map(match => ({
+      ...match,
+      date: formatDate(match.dateValue || match.date),
+      time: formatTime(match.timeValue || match.time)
+    }))
+
+  } catch (error) {
+    console.error('Load matches error:', error)
+    errorMessage.value =
+      error.message || 'Cannot connect to the server.'
+  } finally {
+    isLoading.value = false
   }
-]
+}
 
-// Load matches saved by users
-const savedMatches = JSON.parse(
-  localStorage.getItem('yalla_match_matches') || '[]'
-)
-
-// Combine existing and newly created matches
-const matches = ref([
-  ...savedMatches,
-  ...existingMatches
-])
+onMounted(() => {
+  loadMatches()
+})
 
 // Search, filter and sort
 const filteredMatches = computed(() => {
   let result = matches.value.filter(match => {
+    const query = searchQuery.value.toLowerCase()
+
     const matchesSearch =
-      (match.title || '').toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      (match.location || '').toLowerCase().includes(searchQuery.value.toLowerCase())
+      (match.title || '').toLowerCase().includes(query) ||
+      (match.location || '').toLowerCase().includes(query)
 
     const matchesLocation =
       selectedLocation.value === 'All' ||
@@ -139,7 +133,6 @@ const filteredMatches = computed(() => {
           Join a game, meet new players, and enjoy football together.
         </p>
 
-        <!-- Create Match Button -->
         <RouterLink to="/create-match" class="create-match-btn">
           <i class="bi bi-plus-circle"></i>
           Create a Match
@@ -167,6 +160,8 @@ const filteredMatches = computed(() => {
           <option value="New Cairo">New Cairo</option>
           <option value="Nasr City">Nasr City</option>
           <option value="Damietta">Damietta</option>
+          <option value="Alexandria">Alexandria</option>
+          <option value="Giza">Giza</option>
         </select>
 
         <select v-model="selectedLevel">
@@ -190,8 +185,26 @@ const filteredMatches = computed(() => {
         <span>{{ filteredMatches.length }} Matches Found</span>
       </div>
 
+      <!-- Loading -->
+      <div v-if="isLoading" class="empty-state">
+        <i class="bi bi-arrow-repeat loading-icon"></i>
+        <h3>Loading Matches...</h3>
+        <p>Please wait while we load available matches.</p>
+      </div>
+
+      <!-- Error -->
+      <div v-else-if="errorMessage" class="empty-state">
+        <i class="bi bi-exclamation-circle"></i>
+        <h3>Something Went Wrong</h3>
+        <p>{{ errorMessage }}</p>
+
+        <button class="retry-btn" @click="loadMatches">
+          Try Again
+        </button>
+      </div>
+
       <!-- Match Cards -->
-      <div v-if="filteredMatches.length" class="row g-4">
+      <div v-else-if="filteredMatches.length" class="row g-4">
 
         <div
           v-for="match in filteredMatches"
@@ -215,7 +228,6 @@ const filteredMatches = computed(() => {
 
   <Footer />
 </template>
-
 
 <style scoped>
 .matches-page {
@@ -350,6 +362,27 @@ const filteredMatches = computed(() => {
 .empty-state h3 {
   color: white;
   margin-top: 15px;
+}
+
+.loading-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.retry-btn {
+  margin-top: 15px;
+  padding: 10px 22px;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary-color);
+  color: #101810;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 @media (max-width: 992px) {

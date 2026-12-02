@@ -7,6 +7,7 @@ import Footer from '../../components/Footer.vue'
 import { getCurrentUser } from '../../data/auth'
 
 const router = useRouter()
+const API_URL = 'http://127.0.0.1:5000'
 
 const matchData = ref({
   title: '',
@@ -23,8 +24,8 @@ const matchData = ref({
 
 const errors = ref({})
 const successMessage = ref('')
+const isSubmitting = ref(false)
 
-// Today's date
 const today = computed(() => {
   const date = new Date()
   const year = date.getFullYear()
@@ -34,7 +35,6 @@ const today = computed(() => {
   return `${year}-${month}-${day}`
 })
 
-// Validate form
 function validateForm() {
   errors.value = {}
 
@@ -67,114 +67,63 @@ function validateForm() {
   return Object.keys(errors.value).length === 0
 }
 
-// Create match
-function createMatch() {
+async function createMatch() {
   successMessage.value = ''
 
+  if (isSubmitting.value) return
   if (!validateForm()) return
 
   const currentUser = getCurrentUser()
 
-  // Format date
-  const formattedDate = new Date(
-    `${matchData.value.date}T00:00:00`
-  ).toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric'
-  })
-
-  // Format time
-  const [hours, minutes] = matchData.value.time.split(':')
-  const timeDate = new Date()
-
-  timeDate.setHours(Number(hours), Number(minutes))
-
-  const formattedTime = timeDate.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true
-  })
-
-  // Organizer information
-  const organizerName = currentUser?.name || 'You'
-  const organizerId = currentUser?.id || Date.now()
-
-  // Create organizer player
-  const organizerPlayer = {
-    id: organizerId,
-    name: organizerName,
-    position: currentUser?.position || 'Player',
-    skill: currentUser?.skill || 50,
-    avatar: organizerName.charAt(0).toUpperCase(),
-    isFriend: true
+  if (!currentUser?.id) {
+    errors.value.general = 'Please login before creating a match.'
+    return
   }
 
-  // Create new match
-  const newMatch = {
-    id: Date.now(),
-    title: matchData.value.title.trim(),
-    location: `${matchData.value.location}, Egypt`,
-    pitchName: matchData.value.pitchName.trim(),
-
-    date: formattedDate,
-    dateValue: matchData.value.date,
-
-    time: formattedTime,
-    timeValue: matchData.value.time,
-
-    playersJoined: 1,
-    maxPlayers: Number(matchData.value.maxPlayers),
-
-    players: [organizerPlayer],
-
-    level: matchData.value.level,
-    format: matchData.value.format,
-    price: Number(matchData.value.price),
-
-    description: matchData.value.description.trim(),
-
-    organizer: currentUser?.name || 'Player',
-    status: 'Open',
-
-    teamA: [],
-    teamB: []
-  }
-
-  // Get saved matches
-  let savedMatches = []
+  isSubmitting.value = true
 
   try {
-    savedMatches = JSON.parse(
-      localStorage.getItem('yalla_match_matches') || '[]'
-    )
+    const response = await fetch(`${API_URL}/matches`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        title: matchData.value.title.trim(),
+        location: `${matchData.value.location}, Egypt`,
+        pitch_name: matchData.value.pitchName.trim(),
+        date: matchData.value.date,
+        time: matchData.value.time,
+        level: matchData.value.level,
+        format: matchData.value.format,
+        max_players: Number(matchData.value.maxPlayers),
+        price: Number(matchData.value.price),
+        description: matchData.value.description.trim(),
+        organizer_id: currentUser.id
+      })
+    })
 
-    if (!Array.isArray(savedMatches)) {
-      savedMatches = []
+    const data = await response.json()
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || 'Failed to create match.')
     }
+
+    successMessage.value = 'Your match has been created successfully!'
+
+    setTimeout(() => {
+      router.push('/matches')
+    }, 1200)
+
   } catch (error) {
-    console.error('Error reading saved matches:', error)
-    savedMatches = []
+    console.error('Create match error:', error)
+    errors.value.general =
+      error.message || 'Cannot connect to the server. Please try again.'
+  } finally {
+    isSubmitting.value = false
   }
-
-  // Add new match
-  savedMatches.unshift(newMatch)
-
-  // Save matches
-  localStorage.setItem(
-    'yalla_match_matches',
-    JSON.stringify(savedMatches)
-  )
-
-  successMessage.value = 'Your match has been created successfully!'
-
-  // Redirect to matches page
-  setTimeout(() => {
-    router.push('/matches')
-  }, 1200)
 }
 </script>
-
 
 <template>
   <Navbar />
@@ -255,10 +204,7 @@ function createMatch() {
 
               <div class="form-group">
                 <label>Match Time</label>
-                <input
-                  v-model="matchData.time"
-                  type="time"
-                />
+                <input v-model="matchData.time" type="time" />
                 <small v-if="errors.time" class="error-message">
                   {{ errors.time }}
                 </small>
@@ -329,6 +275,10 @@ function createMatch() {
             </div>
           </div>
 
+          <div v-if="errors.general" class="error-message">
+            {{ errors.general }}
+          </div>
+
           <div v-if="successMessage" class="success-message">
             <i class="bi bi-check-circle-fill"></i>
             {{ successMessage }}
@@ -339,8 +289,12 @@ function createMatch() {
               Cancel
             </RouterLink>
 
-            <button type="submit" class="submit-btn">
-              Create Match
+            <button
+              type="submit"
+              class="submit-btn"
+              :disabled="isSubmitting"
+            >
+              {{ isSubmitting ? 'Creating...' : 'Create Match' }}
               <i class="bi bi-arrow-right"></i>
             </button>
           </div>
@@ -512,6 +466,12 @@ function createMatch() {
 .submit-btn:hover {
   background: var(--primary-hover);
   transform: translateY(-2px);
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }
 
 @media (max-width: 576px) {

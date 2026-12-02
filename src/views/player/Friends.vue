@@ -1,139 +1,218 @@
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import Navbar from '../../components/Navbar.vue'
 import Footer from '../../components/Footer.vue'
-import { getCurrentUser, getUsers } from '../../data/auth.js'
+import { getCurrentUser } from '../../data/auth.js'
+
+const API_URL = 'http://127.0.0.1:5000'
 
 const currentUser = getCurrentUser()
-const users = ref(getUsers())
+
+const users = ref([])
+const friends = ref([])
+const receivedRequests = ref([])
+const sentRequests = ref([])
+
 const searchQuery = ref('')
+const loading = ref(false)
+const error = ref('')
+const feedback = ref('')
 
-const myId = String(currentUser?.id ?? currentUser?.name ?? '')
+const myId = String(currentUser?.id ?? '')
 
-const storageKey = `yalla_match_friends_${myId}`
-const requestsKey = 'yalla_match_friend_requests'
+const myFriends = computed(() => friends.value)
 
-const friendIds = ref(
-  JSON.parse(localStorage.getItem(storageKey) || '[]')
-)
+const searchedPlayers = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
 
-const requests = ref(
-  JSON.parse(localStorage.getItem(requestsKey) || '[]')
-)
+  if (!query) return []
 
-function getUserKey(user) {
-  return String(user.id ?? user.name)
+  return users.value.filter(user => {
+    if (String(user.id) === myId) return false
+
+    const searchableText = [
+      user.name,
+      user.email,
+      user.location,
+      user.position
+    ].filter(Boolean).join(' ').toLowerCase()
+
+    return searchableText.includes(query)
+  })
+})
+
+function getPlayerStatus(player) {
+  const id = String(player.id)
+
+  if (friends.value.some(friend => String(friend.id) === id)) {
+    return 'friend'
+  }
+
+  if (receivedRequests.value.some(request => String(request.fromId) === id)) {
+    return 'received'
+  }
+
+  if (sentRequests.value.some(request => String(request.toId) === id)) {
+    return 'sent'
+  }
+
+  return 'available'
 }
-
-function saveRequests() {
-  localStorage.setItem(requestsKey, JSON.stringify(requests.value))
-}
-
-function saveFriends() {
-  localStorage.setItem(storageKey, JSON.stringify(friendIds.value))
-}
-
-const availableUsers = computed(() => {
-  return users.value.filter(user =>
-    getUserKey(user) !== myId
-  )
-})
-
-const myFriends = computed(() => {
-  return availableUsers.value.filter(user =>
-    friendIds.value.includes(getUserKey(user))
-  )
-})
-
-const receivedRequests = computed(() => {
-  return requests.value.filter(request =>
-    request.toId === myId && request.status === 'pending'
-  )
-})
-
-const sentRequests = computed(() => {
-  return requests.value.filter(request =>
-    request.fromId === myId && request.status === 'pending'
-  )
-})
 
 const suggestedFriends = computed(() => {
-  return availableUsers.value.filter(user => {
-    const id = getUserKey(user)
+  const friendIds = friends.value.map(user => String(user.id))
 
-    const alreadyFriend = friendIds.value.includes(id)
+  const pendingIds = [
+    ...receivedRequests.value.map(request => String(request.fromId)),
+    ...sentRequests.value.map(request => String(request.toId))
+  ]
 
-    const hasRequest = requests.value.some(request =>
-      request.status === 'pending' &&
-      (
-        (request.fromId === myId && request.toId === id) ||
-        (request.fromId === id && request.toId === myId)
-      )
-    )
+  return users.value.filter(user => {
+    const id = String(user.id)
 
-    return !alreadyFriend &&
-      !hasRequest &&
-      user.name?.toLowerCase().includes(searchQuery.value.toLowerCase())
+    return id !== myId &&
+      !friendIds.includes(id) &&
+      !pendingIds.includes(id) &&
+      user.name?.toLowerCase().includes(searchQuery.value.trim().toLowerCase())
   })
 })
 
-function sendRequest(user) {
-  const receiverId = getUserKey(user)
-
-  const alreadyExists = requests.value.some(request =>
-    request.status === 'pending' &&
-    (
-      (request.fromId === myId && request.toId === receiverId) ||
-      (request.fromId === receiverId && request.toId === myId)
-    )
-  )
-
-  if (alreadyExists || friendIds.value.includes(receiverId)) return
-
-  requests.value.push({
-    id: Date.now(),
-    fromId: myId,
-    toId: receiverId,
-    status: 'pending'
+async function readResponse(response) {
+  const data = await response.json().catch(() => {
+    throw new Error('The server returned an invalid response.')
   })
 
-  saveRequests()
-}
-
-function acceptRequest(request) {
-  request.status = 'accepted'
-
-  const senderId = request.fromId
-
-  if (!friendIds.value.includes(senderId)) {
-    friendIds.value.push(senderId)
-    saveFriends()
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || 'Something went wrong.')
   }
 
-  const senderStorageKey = `yalla_match_friends_${senderId}`
-
-  const senderFriends = JSON.parse(
-    localStorage.getItem(senderStorageKey) || '[]'
-  )
-
-  if (!senderFriends.includes(myId)) {
-    senderFriends.push(myId)
-    localStorage.setItem(senderStorageKey, JSON.stringify(senderFriends))
-  }
-
-  saveRequests()
+  return data
 }
 
-function rejectRequest(request) {
-  request.status = 'rejected'
-  saveRequests()
+async function loadFriends() {
+  if (!currentUser) return
+
+  loading.value = true
+  error.value = ''
+
+  try {
+    const [playersResponse, friendsResponse] = await Promise.all([
+      fetch(`${API_URL}/players`),
+      fetch(`${API_URL}/friends/${currentUser.id}`)
+    ])
+
+    const [playersData, friendsData] = await Promise.all([
+      readResponse(playersResponse),
+      readResponse(friendsResponse)
+    ])
+
+    users.value = playersData.players || []
+    friends.value = friendsData.friends || []
+    receivedRequests.value = friendsData.received_requests || []
+    sentRequests.value = friendsData.sent_requests || []
+
+  } catch (err) {
+    error.value = err.message || 'Could not load friends.'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function sendRequest(user) {
+  feedback.value = ''
+  error.value = ''
+
+  try {
+    const response = await fetch(`${API_URL}/friends/requests`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        sender_id: currentUser.id,
+        receiver_id: user.id
+      })
+    })
+
+    const data = await readResponse(response)
+
+    feedback.value = data.message
+    await loadFriends()
+
+  } catch (err) {
+    error.value = err.message || 'Could not send friend request.'
+  }
+}
+
+async function acceptRequest(request) {
+  feedback.value = ''
+  error.value = ''
+
+  try {
+    const response = await fetch(
+      `${API_URL}/friends/requests/${request.id}/accept`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          player_id: currentUser.id
+        })
+      }
+    )
+
+    const data = await readResponse(response)
+
+    feedback.value = data.message
+    await loadFriends()
+
+  } catch (err) {
+    error.value = err.message || 'Could not accept friend request.'
+  }
+}
+
+async function rejectRequest(request) {
+  feedback.value = ''
+  error.value = ''
+
+  try {
+    const response = await fetch(
+      `${API_URL}/friends/requests/${request.id}/reject`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          player_id: currentUser.id
+        })
+      }
+    )
+
+    const data = await readResponse(response)
+
+    feedback.value = data.message
+    await loadFriends()
+
+  } catch (err) {
+    error.value = err.message || 'Could not reject friend request.'
+  }
 }
 
 function getRequestUser(userId) {
-  return users.value.find(user => getUserKey(user) === userId)
+  return users.value.find(user =>
+    String(user.id) === String(userId)
+  )
 }
+
+function getUserKey(user) {
+  return user.id
+}
+
+onMounted(loadFriends)
 </script>
 
 <template>
@@ -182,9 +261,30 @@ function getRequestUser(userId) {
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Search players by name..."
+            placeholder="Search players by name, email, location, or position..."
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="clear-search"
+            aria-label="Clear search"
+            @click="searchQuery = ''"
+          >
+            <i class="bi bi-x-lg"></i>
+          </button>
         </div>
+
+        <p v-if="loading" class="loading-message">
+          Loading players...
+        </p>
+
+        <p v-if="error" class="text-danger mb-3">
+          {{ error }}
+        </p>
+
+        <p v-if="feedback" class="feedback-message">
+          {{ feedback }}
+        </p>
 
         <!-- Received Requests -->
         <section class="friends-section">
@@ -206,7 +306,9 @@ function getRequestUser(userId) {
                 {{ getRequestUser(request.fromId)?.name?.charAt(0).toUpperCase() || 'P' }}
               </div>
 
-              <h3>{{ getRequestUser(request.fromId)?.name || 'Player' }}</h3>
+              <h3>
+                {{ getRequestUser(request.fromId)?.name || 'Player' }}
+              </h3>
 
               <span class="player-position">
                 Wants to be your friend
@@ -214,6 +316,7 @@ function getRequestUser(userId) {
 
               <button
                 class="add-btn"
+                :disabled="loading"
                 @click="acceptRequest(request)"
               >
                 <i class="bi bi-check-circle"></i>
@@ -222,6 +325,7 @@ function getRequestUser(userId) {
 
               <button
                 class="remove-btn"
+                :disabled="loading"
                 @click="rejectRequest(request)"
               >
                 <i class="bi bi-x-circle"></i>
@@ -257,7 +361,9 @@ function getRequestUser(userId) {
                 {{ getRequestUser(request.toId)?.name?.charAt(0).toUpperCase() || 'P' }}
               </div>
 
-              <h3>{{ getRequestUser(request.toId)?.name || 'Player' }}</h3>
+              <h3>
+                {{ getRequestUser(request.toId)?.name || 'Player' }}
+              </h3>
 
               <span class="player-position">
                 Waiting for response
@@ -320,14 +426,22 @@ function getRequestUser(userId) {
         <section class="friends-section">
           <div class="section-heading">
             <div>
-              <h2>Discover Players</h2>
-              <p>Send friend requests to other players</p>
+              <h2>{{ searchQuery.trim() ? 'Search Results' : 'Discover Players' }}</h2>
+              <p>
+                {{ searchQuery.trim()
+                  ? `${searchedPlayers.length} player(s) found`
+                  : 'Send friend requests to other players'
+                }}
+              </p>
             </div>
           </div>
 
-          <div v-if="suggestedFriends.length" class="players-grid">
+          <div
+            v-if="(searchQuery.trim() ? searchedPlayers : suggestedFriends).length"
+            class="players-grid"
+          >
             <div
-              v-for="player in suggestedFriends"
+              v-for="player in (searchQuery.trim() ? searchedPlayers : suggestedFriends)"
               :key="getUserKey(player)"
               class="player-card"
             >
@@ -342,19 +456,38 @@ function getRequestUser(userId) {
               </span>
 
               <button
+                v-if="getPlayerStatus(player) === 'available'"
                 class="add-btn"
+                :disabled="loading"
                 @click="sendRequest(player)"
               >
                 <i class="bi bi-person-plus"></i>
                 Send Request
               </button>
+
+              <span v-else-if="getPlayerStatus(player) === 'friend'" class="friend-label">
+                <i class="bi bi-check-circle-fill"></i>
+                Friend
+              </span>
+
+              <span v-else-if="getPlayerStatus(player) === 'sent'" class="pending-label">
+                <i class="bi bi-clock"></i>
+                Request Sent
+              </span>
+
+              <span v-else class="pending-label">
+                <i class="bi bi-envelope"></i>
+                Wants to Connect
+              </span>
             </div>
           </div>
 
           <div v-else class="empty-state">
             <i class="bi bi-search"></i>
             <h3>No Players Found</h3>
-            <p>Try another search or create another account.</p>
+            <p>
+              Try another search or create another account.
+            </p>
           </div>
         </section>
 
@@ -462,6 +595,19 @@ function getRequestUser(userId) {
   color: #fff;
 }
 
+.clear-search {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #354438;
+  color: #A7B3A8;
+  cursor: pointer;
+}
+
 .friends-section {
   margin-bottom: 50px;
 }
@@ -539,6 +685,12 @@ function getRequestUser(userId) {
   border: none;
 }
 
+.add-btn:disabled,
+.remove-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .remove-btn {
   background: transparent;
   color: #ff7777;
@@ -590,6 +742,16 @@ function getRequestUser(userId) {
   display: inline-block;
   margin-top: 10px;
   color: #39D353;
+}
+
+.loading-message {
+  color: #39D353;
+  margin-bottom: 15px;
+}
+
+.feedback-message {
+  color: #39D353;
+  margin-bottom: 15px;
 }
 
 @media (max-width: 992px) {

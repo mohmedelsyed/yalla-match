@@ -1,14 +1,15 @@
-
 <script setup>
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 import Navbar from '../../components/Navbar.vue'
 import Footer from '../../components/Footer.vue'
+import SkillAssessment from '../../components/SkillAssessment.vue'
 
 import {
   getCurrentUser,
-  logoutUser
+  logoutUser,
+  updateUserProfile
 } from '../../data/auth.js'
 
 const router = useRouter()
@@ -23,6 +24,8 @@ if (!currentUser) {
 // Profile editing
 const editing = ref(false)
 const saved = ref(false)
+const saving = ref(false)
+const saveError = ref('')
 
 const player = ref({
   name: currentUser?.name || '',
@@ -84,54 +87,72 @@ const skillLabel = computed(() => {
   return 'Beginner'
 })
 
+// Update skill from AI assessment
+async function updatePlayerSkill(newScore) {
+  const score = Math.min(100, Math.max(0, Number(newScore)))
+
+  player.value.skill = score
+
+  if (!currentUser?.id) return
+
+  try {
+    await updateUserProfile(currentUser.id, {
+      name: player.value.name,
+      email: player.value.email,
+      phone: player.value.phone,
+      location: player.value.location,
+      position: player.value.position,
+      bio: player.value.bio,
+      skill: score
+    })
+  } catch (error) {
+    saveError.value = error.message || 'Could not save the AI skill score.'
+  }
+}
+
 // Save profile
-function saveProfile() {
+async function saveProfile() {
+  saveError.value = ''
+
   if (!player.value.name.trim() || !player.value.email.trim()) {
     alert('Name and email are required.')
     return
   }
 
-  const users = JSON.parse(
-    localStorage.getItem('yalla_match_users') || '[]'
-  )
-
-  const userIndex = users.findIndex(
-    user => user.id === currentUser?.id
-  )
-
-  if (userIndex === -1) return
-
-  users[userIndex] = {
-    ...users[userIndex],
-    name: player.value.name,
-    email: player.value.email,
-    phone: player.value.phone,
-    location: player.value.location,
-    position: player.value.position,
-    bio: player.value.bio,
-    skill: Math.min(100, Math.max(0, Number(player.value.skill)))
+  if (!currentUser?.id) {
+    saveError.value = 'You must be logged in to update your profile.'
+    return
   }
 
-  localStorage.setItem('yalla_match_users', JSON.stringify(users))
+  saving.value = true
 
-  const { password, ...safeUser } = users[userIndex]
+  try {
+    const safeUser = await updateUserProfile(currentUser.id, {
+      name: player.value.name,
+      email: player.value.email,
+      phone: player.value.phone,
+      location: player.value.location,
+      position: player.value.position,
+      bio: player.value.bio,
+      skill: player.value.skill
+    })
 
-  localStorage.setItem(
-    'yalla_match_current_user',
-    JSON.stringify(safeUser)
-  )
+    player.value.skill = safeUser.skill
+    player.value.username = '@' + safeUser.name
+      .toLowerCase()
+      .replace(/\s+/g, '_')
 
-  player.value.skill = safeUser.skill
-  player.value.username = '@' + safeUser.name
-    .toLowerCase()
-    .replace(/\s+/g, '_')
+    editing.value = false
+    saved.value = true
 
-  editing.value = false
-  saved.value = true
-
-  setTimeout(() => {
-    saved.value = false
-  }, 3000)
+    setTimeout(() => {
+      saved.value = false
+    }, 3000)
+  } catch (error) {
+    saveError.value = error.message || 'Could not update profile.'
+  } finally {
+    saving.value = false
+  }
 }
 
 // Logout
@@ -165,21 +186,19 @@ function handleLogout() {
           </div>
 
           <div class="profile-actions">
+            <button
+              class="edit-btn"
+              @click="editing = !editing; saved = false"
+            >
+              <i class="bi bi-pencil"></i>
+              {{ editing ? 'Cancel Editing' : 'Edit Profile' }}
+            </button>
 
-  <button
-    class="edit-btn"
-    @click="editing = !editing; saved = false"
-  >
-    <i class="bi bi-pencil"></i>
-    {{ editing ? 'Cancel Editing' : 'Edit Profile' }}
-  </button>
-
-  <button class="logout-btn" @click="handleLogout">
-    <i class="bi bi-box-arrow-right"></i>
-    Logout
-  </button>
-
-</div>
+            <button class="logout-btn" @click="handleLogout">
+              <i class="bi bi-box-arrow-right"></i>
+              Logout
+            </button>
+          </div>
         </div>
       </section>
 
@@ -245,11 +264,22 @@ function handleLogout() {
               </div>
             </div>
 
-            <button class="save-btn" @click="saveProfile">
+            <p v-if="saveError" class="save-error">{{ saveError }}</p>
+
+            <button
+              class="save-btn"
+              :disabled="saving"
+              @click="saveProfile"
+            >
               <i class="bi bi-check-lg"></i>
-              Save Changes
+              {{ saving ? 'Saving...' : 'Save Changes' }}
             </button>
           </section>
+
+          <!-- AI Skill Assessment -->
+          <SkillAssessment
+            @skill-updated="updatePlayerSkill"
+          />
 
           <!-- About -->
           <section class="profile-card">
@@ -757,6 +787,40 @@ function handleLogout() {
   margin-top: 5px;
 }
 
+.save-btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.save-error {
+  margin: 5px 0;
+  color: #ff7777;
+}
+
+.profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logout-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  background: rgba(255, 75, 75, 0.1);
+  color: #ff6b6b;
+  border: 1px solid rgba(255, 75, 75, 0.3);
+  border-radius: 8px;
+  font-weight: 600;
+  transition: 0.3s;
+}
+
+.logout-btn:hover {
+  background: #ff4b4b;
+  color: white;
+}
+
 @media (max-width: 992px) {
   .profile-layout {
     grid-template-columns: 1fr;
@@ -799,38 +863,9 @@ function handleLogout() {
     flex-wrap: wrap;
   }
 
-
-
-
-  .profile-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.logout-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
-  background: rgba(255, 75, 75, 0.1);
-  color: #ff6b6b;
-  border: 1px solid rgba(255, 75, 75, 0.3);
-  border-radius: 8px;
-  font-weight: 600;
-  transition: 0.3s;
-}
-
-.logout-btn:hover {
-  background: #ff4b4b;
-  color: white;
-}
-
-@media (max-width: 576px) {
   .profile-actions {
     width: 100%;
     flex-wrap: wrap;
   }
-}
 }
 </style>
