@@ -7,7 +7,7 @@ import Navbar from '../../components/Navbar.vue'
 import Footer from '../../components/Footer.vue'
 import MatchCard from '../../components/MatchCard.vue'
 
-const API_URL = 'http://127.0.0.1:5000'
+const API_URL = '/api'
 
 const searchQuery = ref('')
 const selectedLocation = ref('All')

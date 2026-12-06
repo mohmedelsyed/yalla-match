@@ -1,5 +1,5 @@
 
-const API_URL = 'http://127.0.0.1:5000'
+const API_URL = '/api'
 
 export async function predictPlayerSkill(skills) {
   const response = await fetch(`${API_URL}/predict-skill`, {

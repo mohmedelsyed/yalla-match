@@ -1,5 +1,5 @@
 
-const API_URL = 'http://127.0.0.1:5000'
+const API_URL = '/api'
 
 const USERS_KEY = 'yalla_match_users'
 const CURRENT_USER_KEY = 'yalla_match_current_user'

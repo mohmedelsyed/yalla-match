@@ -6,7 +6,7 @@ import Navbar from '../../components/Navbar.vue'
 import Footer from '../../components/Footer.vue'
 import { getCurrentUser } from '../../data/auth.js'
 
-const API_URL = 'http://127.0.0.1:5000'
+const API_URL = '/api'
 
 const currentUser = getCurrentUser()
 

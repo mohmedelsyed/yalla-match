@@ -7,7 +7,7 @@ import Footer from '../../components/Footer.vue'
 
 const route = useRoute()
 const matchId = Number(route.params.id)
-const API_URL = 'http://127.0.0.1:5000'
+const API_URL = '/api'
 
 // Read saved matches
 function getSavedMatches() {

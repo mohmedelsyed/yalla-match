@@ -7,7 +7,7 @@ import Footer from '../../components/Footer.vue'
 import { getCurrentUser } from '../../data/auth'
 
 const router = useRouter()
-const API_URL = 'http://127.0.0.1:5000'
+const API_URL = '/api'
 
 const matchData = ref({
   title: '',
@@ -58,6 +58,11 @@ function validateForm() {
 
   if (!matchData.value.time) {
     errors.value.time = 'Please select a time.'
+  } else if (
+    matchData.value.date === today.value &&
+    matchData.value.time <= getCurrentTime()
+  ) {
+    errors.value.time = 'Please select a time that has not passed.'
   }
 
   if (!matchData.value.description.trim()) {
@@ -65,6 +70,14 @@ function validateForm() {
   }
 
   return Object.keys(errors.value).length === 0
+}
+
+function getCurrentTime() {
+  const now = new Date()
+  const hours = String(now.getHours()).padStart(2, '0')
+  const minutes = String(now.getMinutes()).padStart(2, '0')
+
+  return `${hours}:${minutes}`
 }
 
 async function createMatch() {
@@ -103,10 +116,26 @@ async function createMatch() {
       })
     })
 
-    const data = await response.json()
+    const responseBody = await response.text()
+    let data = null
 
-    if (!response.ok || !data.success) {
-      throw new Error(data.message || 'Failed to create match.')
+    if (responseBody) {
+      try {
+        data = JSON.parse(responseBody)
+      } catch {
+        throw new Error(
+          `The server returned an invalid response (HTTP ${response.status}).`
+        )
+      }
+    }
+
+    if (!response.ok || !data?.success) {
+      throw new Error(
+        data?.message ||
+          (responseBody
+            ? `Failed to create match (HTTP ${response.status}).`
+            : `The server returned an empty response (HTTP ${response.status}). Make sure the Flask backend is running.`)
+      )
     }
 
     successMessage.value = 'Your match has been created successfully!'
@@ -195,6 +224,7 @@ async function createMatch() {
                 <input
                   v-model="matchData.date"
                   type="date"
+                  lang="en-GB"
                   :min="today"
                 />
                 <small v-if="errors.date" class="error-message">
